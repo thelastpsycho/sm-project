@@ -265,13 +265,11 @@ export function registerCrmTools(server: McpServer, ctx: Ctx) {
   server.registerTool(
     'crm_create_deal',
     {
-      description: 'Create a new CRM deal (stage defaults to New). Requires the pipeline:create permission.',
+      description: 'Create a new CRM deal (stage defaults to New), owned by the calling user. Requires the pipeline:create permission.',
       inputSchema: {
         company: z.string(),
         segment: z.string(),
         leadSource: z.string(),
-        ownerId: z.string().optional(),
-        ownerName: z.string().optional(),
         currency: z.string().default('IDR'),
         groupName: z.string().optional(),
         leadDate: z.string().optional(),
@@ -295,8 +293,8 @@ export function registerCrmTools(server: McpServer, ctx: Ctx) {
         const nowIso = now.toISOString()
         const payload = applyRevenueCalc({
           ...args,
-          ownerId: args.ownerId ?? '',
-          ownerName: args.ownerName ?? ''
+          ownerId: caller.email,
+          ownerName: caller.name
         })
         const ref = store.collection('deals').doc()
         const batch = store.batch()
