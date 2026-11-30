@@ -20,6 +20,12 @@ interface Ctx {
 
 const EVENTS_LOOKBACK_DAYS = 365
 
+// Fields that feed applyRevenueCalc. If a patch touches any of these, revenue must be
+// recomputed from the deal's full (merged) picture — not just the patch — otherwise a
+// one-field patch like { rooms: 10 } would recompute roomNights/totalRevenue from
+// undefined nights/ADR and zero them out.
+const REVENUE_INPUT_KEYS = ['rooms', 'nights', 'proposedADR', 'fbAncillary', 'manualRevenue', 'totalRevenue'] as const
+
 function isTerminal(stage: DealStage): boolean {
   return stage === 'Confirmed' || stage === 'Lost'
 }
@@ -259,6 +265,61 @@ export function registerCrmTools(server: McpServer, ctx: Ctx) {
         })
         await batch.commit()
         return { ok: true, from: prevStage, to: args.stage }
+      })
+  )
+
+  server.registerTool(
+    'crm_update_deal',
+    {
+      description:
+        'Edit a deal\'s details (company, segment, dates, volume/revenue inputs, next action, notes, etc). ' +
+        'Only the fields you pass are changed. Does not move stage (use crm_update_deal_stage) or reassign ' +
+        'ownership. Requires edit rights on the deal.',
+      inputSchema: {
+        dealId: z.string(),
+        company: z.string().optional(),
+        segment: z.string().optional(),
+        leadSource: z.string().optional(),
+        currency: z.string().optional(),
+        groupName: z.string().optional(),
+        leadDate: z.string().optional(),
+        arrivalDate: z.string().optional(),
+        checkoutDate: z.string().optional(),
+        rooms: z.number().optional(),
+        nights: z.number().optional(),
+        proposedADR: z.number().optional(),
+        fbAncillary: z.number().optional(),
+        manualRevenue: z.boolean().optional(),
+        totalRevenue: z.number().optional(),
+        nextAction: z.string().optional(),
+        actionDueDate: z.string().optional(),
+        notes: z.string().optional()
+      }
+    },
+    async args =>
+      runTool(async () => {
+        const deal = await getDealOrThrow(store, args.dealId)
+        if (!canEditDealServer(matrix, caller, deal)) {
+          throw new McpToolError('forbidden', 'You do not have edit rights on this deal.')
+        }
+
+        const { dealId, ...rawPatch } = args
+        const patch = Object.fromEntries(Object.entries(rawPatch).filter(([, v]) => v !== undefined))
+        if (Object.keys(patch).length === 0) {
+          throw new McpToolError('invalid_input', 'Provide at least one field to update.')
+        }
+
+        const touchesRevenue = REVENUE_INPUT_KEYS.some(key => key in patch)
+        const update: Record<string, any> = { ...patch }
+        if (touchesRevenue) {
+          const calc = applyRevenueCalc({ ...deal, ...patch })
+          update.roomNights = calc.roomNights
+          update.estimatedRoomRevenue = calc.estimatedRoomRevenue
+          update.totalRevenue = calc.totalRevenue
+        }
+
+        await store.collection('deals').doc(dealId).update({ ...update, updatedAt: new Date() })
+        return { ok: true, dealId, updated: Object.keys(patch) }
       })
   )
 
