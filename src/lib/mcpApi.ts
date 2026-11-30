@@ -9,6 +9,7 @@ export interface McpKeySummary {
   ownerEmail: string
   createdAt: string | null
   lastUsedAt: string | null
+  callCount: number
   revoked: boolean
 }
 
@@ -18,6 +19,7 @@ export interface McpConnectionSummary {
   ownerName: string
   ownerEmail: string
   expiresAt: string
+  callCount: number
 }
 
 export interface McpKeysListResult {

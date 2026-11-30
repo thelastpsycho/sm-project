@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { getAuth } from 'firebase-admin/auth'
-import { FieldPath, type Firestore, type Timestamp, type Transaction } from 'firebase-admin/firestore'
+import { FieldPath, FieldValue, type Firestore, type Timestamp, type Transaction } from 'firebase-admin/firestore'
 import { effectiveRole, loadRoleMatrix, roleGrants } from '../cron/_shared.js'
 import { bearerToken, hashApiKey, type McpCaller } from './_shared.js'
 
@@ -35,7 +35,7 @@ type Credential = Identity & {
   expiresAt: Timestamp
 }
 
-type TokenFamily = { accessId: string; refreshId: string; expiresAt: Timestamp }
+type TokenFamily = { accessId: string; refreshId: string; expiresAt: Timestamp; callCount?: number }
 
 function randomId() {
   return randomBytes(32).toString('base64url')
@@ -262,7 +262,9 @@ function issueTokens(
   tx.create(document(store, 'credential', refreshId), {
     ...identity, kind: 'refresh', expiresAt: refreshExpires
   })
-  tx.set(document(store, 'family', familyId), { accessId, refreshId, expiresAt: refreshExpires })
+  // merge: true preserves `callCount` across refresh rotations, which reuse the same
+  // family doc and would otherwise wipe it out via an overwriting set().
+  tx.set(document(store, 'family', familyId), { accessId, refreshId, expiresAt: refreshExpires }, { merge: true })
   return {
     access_token: access, refresh_token: refresh, token_type: 'Bearer', scope: SCOPE,
     expires_in: Math.ceil(Math.min(ACCESS_LIFETIME, refreshExpires.getTime() - Date.now()) / 1000)
@@ -359,6 +361,7 @@ export async function resolveOAuthCaller(token: string, store: Firestore, config
   const credential = (await ref.get()).data() as Credential | undefined
   if (!credential || !live(credential) || credential.kind !== 'access' ||
       credential.resource !== config.resource || credential.scope !== SCOPE) return null
+  document(store, 'family', credential.familyId).update({ callCount: FieldValue.increment(1) }).catch(() => {})
   return currentCaller(store, credential)
 }
 
@@ -373,6 +376,7 @@ export interface OAuthConnectionSummary {
   ownerName: string
   ownerEmail: string
   expiresAt: Date
+  callCount: number
 }
 
 /**
@@ -410,7 +414,8 @@ export async function listOAuthConnections(
       uid: owner!.uid,
       ownerName: profile?.name ?? '',
       ownerEmail: profile?.email ?? '',
-      expiresAt: family.data.expiresAt.toDate()
+      expiresAt: family.data.expiresAt.toDate(),
+      callCount: family.data.callCount ?? 0
     }
   })
 }

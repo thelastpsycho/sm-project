@@ -135,6 +135,7 @@
             <span class="flex-[1.4]">Client</span>
             <span v-if="scope === 'all'" class="flex-[1.4]">Owner</span>
             <span class="flex-[1.1]">Expires</span>
+            <span class="flex-[0.7] text-right">Calls</span>
             <span class="w-[56px]"></span>
           </div>
 
@@ -147,13 +148,14 @@
               <p class="text-smd font-bold text-sm-ink dark:text-white truncate">{{ c.clientName }}</p>
               <p class="lg:hidden text-xs text-sm-muted truncate">
                 <template v-if="scope === 'all'">{{ c.ownerName || c.ownerEmail }} · </template>
-                Expires {{ formatDate(c.expiresAt) }}
+                Expires {{ formatDate(c.expiresAt) }} · {{ c.callCount }} call{{ c.callCount === 1 ? '' : 's' }}
               </p>
             </div>
             <span v-if="scope === 'all'" class="hidden lg:block flex-[1.4] text-sm text-sm-ink-soft dark:text-gray-300 truncate">
               {{ c.ownerName || c.ownerEmail || '—' }}
             </span>
             <span class="hidden lg:block flex-[1.1] text-sm text-sm-ink-soft dark:text-gray-300">{{ formatDate(c.expiresAt) }}</span>
+            <span class="hidden lg:block flex-[0.7] text-right text-sm text-sm-ink-soft dark:text-gray-300">{{ c.callCount }}</span>
             <div class="flex items-center shrink-0 w-[56px] justify-end">
               <button
                 type="button"
@@ -179,6 +181,7 @@
             <span v-if="scope === 'all'" class="flex-[1.4]">Owner</span>
             <span class="flex-[1.1]">Created</span>
             <span class="flex-[1.1]">Last used</span>
+            <span class="flex-[0.7] text-right">Calls</span>
             <span class="flex-[0.8] text-right">Status</span>
             <span class="w-[56px]"></span>
           </div>
@@ -193,7 +196,7 @@
               <p class="text-smd font-bold text-sm-ink dark:text-white truncate">{{ k.label || 'Unlabeled key' }}</p>
               <p class="lg:hidden text-xs text-sm-muted truncate">
                 <template v-if="scope === 'all'">{{ k.ownerName || k.ownerEmail }} · </template>
-                {{ formatDate(k.createdAt) }} · {{ k.lastUsedAt ? formatDate(k.lastUsedAt) : 'Never used' }}
+                {{ formatDate(k.createdAt) }} · {{ k.lastUsedAt ? formatDate(k.lastUsedAt) : 'Never used' }} · {{ k.callCount }} call{{ k.callCount === 1 ? '' : 's' }}
               </p>
             </div>
             <span v-if="scope === 'all'" class="hidden lg:block flex-[1.4] text-sm text-sm-ink-soft dark:text-gray-300 truncate">
@@ -201,6 +204,7 @@
             </span>
             <span class="hidden lg:block flex-[1.1] text-sm text-sm-ink-soft dark:text-gray-300">{{ formatDate(k.createdAt) }}</span>
             <span class="hidden lg:block flex-[1.1] text-sm text-sm-ink-soft dark:text-gray-300">{{ k.lastUsedAt ? formatDate(k.lastUsedAt) : 'Never used' }}</span>
+            <span class="hidden lg:block flex-[0.7] text-right text-sm text-sm-ink-soft dark:text-gray-300">{{ k.callCount }}</span>
             <span
               class="hidden lg:block flex-[0.8] text-right text-eyebrow font-bold uppercase tracking-[0.06em]"
               :class="k.revoked ? 'text-sm-faint' : 'text-sm-won'"

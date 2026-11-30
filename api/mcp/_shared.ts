@@ -7,15 +7,12 @@
 
 import crypto from 'node:crypto'
 import type { VercelRequest } from '@vercel/node'
-import type { Firestore } from 'firebase-admin/firestore'
+import { FieldValue, type Firestore } from 'firebase-admin/firestore'
 import { roleGrants } from '../cron/_shared.js'
 import type { RoleMatrix } from '../../src/lib/permissions.js'
 import type { Deal } from '../../src/types/crm.js'
 
 const KEY_PREFIX = 'mcp_'
-// Avoid write-amplifying every tool call with a `lastUsedAt` bump — only refresh it
-// at most once per window.
-const LAST_USED_THROTTLE_MS = 5 * 60_000
 
 export interface McpCaller {
   uid: string
@@ -60,10 +57,8 @@ export async function resolveMcpCaller(req: VercelRequest, store: Firestore): Pr
   const user = userDoc.data() as { email?: string; name?: string; role?: string; status?: string }
   if (user.status === 'disabled') return null
 
-  const lastUsedAt = keyData.lastUsedAt?.toDate?.()
-  if (!lastUsedAt || Date.now() - lastUsedAt.getTime() > LAST_USED_THROTTLE_MS) {
-    keyDoc.ref.update({ lastUsedAt: new Date() }).catch(() => {})
-  }
+  // Recorded on every call (not throttled) so `callCount` stays an accurate usage count.
+  keyDoc.ref.update({ lastUsedAt: new Date(), callCount: FieldValue.increment(1) }).catch(() => {})
 
   return {
     uid: keyData.uid,

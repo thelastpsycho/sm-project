@@ -103,6 +103,7 @@ async function handleKeyAction(req: VercelRequest, res: VercelResponse, body: Re
           ownerEmail: data.ownerEmail ?? '',
           createdAt: data.createdAt?.toDate?.() ?? null,
           lastUsedAt: data.lastUsedAt?.toDate?.() ?? null,
+          callCount: data.callCount ?? 0,
           revoked: !!data.revoked
         }
       })
