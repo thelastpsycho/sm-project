@@ -4,7 +4,7 @@
 // `functions` Firestore collection) — entirely separate from the sales pipeline deals.
 
 import type { VercelRequest, VercelResponse } from '@vercel/node'
-import { db } from '../cron/_shared.js'
+import { db, loadFunctionDocs } from '../cron/_shared.js'
 import { botAuthorized } from './_shared.js'
 import { VENUE_STRUCTURE, VENUE_LIST, canonicalVenue } from '../../src/lib/functionChartVenues.js'
 import type { FunctionStatus } from '../../src/types/functionChart.js'
@@ -73,10 +73,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   const store = db()
-  const snap = await store.collection('functions').get()
-  const bookings: Booking[] = snap.docs
-    .map(d => {
-      const data = d.data() as Record<string, any>
+  const docs = await loadFunctionDocs(store)
+  const bookings: Booking[] = docs
+    .map(({ data }) => {
       return {
         eventName: data.eventName ?? '',
         company: data.company ?? '',

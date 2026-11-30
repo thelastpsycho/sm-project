@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { Firestore } from 'firebase-admin/firestore'
+import { invalidateFunctionDocsCache, loadFunctionDocs } from '../../cron/_shared.js'
 import { VENUE_STRUCTURE, canonicalVenue, isValidVenueSelection } from '../../../src/lib/functionChartVenues.js'
 import { FUNCTION_STATUSES, type FunctionBooking, type FunctionStatus } from '../../../src/types/functionChart.js'
 import type { RoleMatrix } from '../../../src/lib/permissions.js'
@@ -46,8 +47,8 @@ export function registerFunctionChartTools(server: McpServer, ctx: Ctx) {
     async args =>
       runTool(async () => {
         requirePermission(matrix, caller, 'function:view')
-        const snap = await store.collection('functions').orderBy('startDate', 'asc').get()
-        let bookings = snap.docs.map(d => mapBooking(d.id, d.data()))
+        const docs = await loadFunctionDocs(store)
+        let bookings = docs.map(({ id, data }) => mapBooking(id, data)).sort((a, b) => a.startDate.localeCompare(b.startDate))
         if (args.startDate) bookings = bookings.filter(b => b.endDate >= args.startDate!)
         if (args.endDate) bookings = bookings.filter(b => b.startDate <= args.endDate!)
         if (args.status) bookings = bookings.filter(b => b.status === args.status)
@@ -118,6 +119,7 @@ export function registerFunctionChartTools(server: McpServer, ctx: Ctx) {
           createdAt: now,
           updatedAt: now
         })
+        invalidateFunctionDocsCache()
         return { ok: true, bookingId: ref.id }
       })
   )
@@ -135,6 +137,7 @@ export function registerFunctionChartTools(server: McpServer, ctx: Ctx) {
         const snap = await ref.get()
         if (!snap.exists) throw new McpToolError('not_found', `No booking with id "${args.bookingId}".`)
         await ref.update({ status: args.status, updatedAt: new Date() })
+        invalidateFunctionDocsCache()
         return { ok: true }
       })
   )

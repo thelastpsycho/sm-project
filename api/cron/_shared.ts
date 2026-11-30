@@ -20,27 +20,95 @@ export function db(): Firestore {
   return getFirestore()
 }
 
+// ---- Short-TTL read caching ----
+//
+// loadDeals/loadEventsSince/loadFunctionDocs each do a full-collection read. They're
+// called per MCP tool call and per Telegram-bot chat turn, with no natural rate limit
+// on either path (unlike the once-a-day/week cron jobs) — a chatty bot session or a
+// burst of MCP tool calls each re-reading the whole collection is what blew through
+// Firestore's free daily read quota (141K reads/day against the 50K cap). Caching per
+// warm serverless instance absorbs that burst; it resets on cold start and is never
+// shared across instances, so it's not a substitute for bounding query/result size,
+// just cheap insurance against repeat reads within the same burst.
+const READ_CACHE_TTL_MS = 15_000
+
+let dealsCache: { promise: Promise<Deal[]>; expiresAt: number } | null = null
+
 /** Load all deals, mapping Firestore Timestamps to JS Dates. */
 export async function loadDeals(store: Firestore): Promise<Deal[]> {
-  const snap = await store.collection('deals').get()
-  return snap.docs.map(d => {
-    const data = d.data() as Record<string, any>
-    return {
-      id: d.id,
-      ...data,
-      createdAt: data.createdAt?.toDate?.() ?? new Date(0),
-      updatedAt: data.updatedAt?.toDate?.() ?? new Date(0)
-    } as Deal
-  })
+  const now = Date.now()
+  if (dealsCache && dealsCache.expiresAt > now) return dealsCache.promise
+  const promise = store
+    .collection('deals')
+    .get()
+    .then(snap =>
+      snap.docs.map(d => {
+        const data = d.data() as Record<string, any>
+        return {
+          id: d.id,
+          ...data,
+          createdAt: data.createdAt?.toDate?.() ?? new Date(0),
+          updatedAt: data.updatedAt?.toDate?.() ?? new Date(0)
+        } as Deal
+      })
+    )
+  dealsCache = { promise, expiresAt: now + READ_CACHE_TTL_MS }
+  promise.catch(() => { dealsCache = null })
+  return promise
 }
+
+/** Drop the cached deals list so the next loadDeals() re-reads — call after writing a deal. */
+export function invalidateDealsCache(): void {
+  dealsCache = null
+}
+
+const eventsCache = new Map<number, { promise: Promise<PipelineEvent[]>; expiresAt: number }>()
+// Callers compute startMs as an offset from Date.now(), which differs on every call —
+// rounding to the nearest minute lets nearby calls (same burst) share a cache entry.
+const EVENTS_CACHE_BUCKET_MS = 60_000
 
 /** Load pipeline events at/after `startMs` (the reliable won/lost/booked history). */
 export async function loadEventsSince(store: Firestore, startMs: number): Promise<PipelineEvent[]> {
-  const snap = await store.collection('pipelineEvents').where('at', '>=', new Date(startMs)).get()
-  return snap.docs.map(d => {
-    const data = d.data() as Record<string, any>
-    return { id: d.id, ...data, at: data.at?.toDate?.() ?? new Date(0) } as PipelineEvent
-  })
+  const bucket = Math.floor(startMs / EVENTS_CACHE_BUCKET_MS)
+  const now = Date.now()
+  const hit = eventsCache.get(bucket)
+  if (hit && hit.expiresAt > now) return hit.promise
+  const promise = store
+    .collection('pipelineEvents')
+    .where('at', '>=', new Date(startMs))
+    .get()
+    .then(snap =>
+      snap.docs.map(d => {
+        const data = d.data() as Record<string, any>
+        return { id: d.id, ...data, at: data.at?.toDate?.() ?? new Date(0) } as PipelineEvent
+      })
+    )
+  // Prune expired buckets opportunistically, so a long-lived warm instance doesn't
+  // accumulate one entry per distinct time window forever.
+  for (const [key, entry] of eventsCache) if (entry.expiresAt <= now) eventsCache.delete(key)
+  eventsCache.set(bucket, { promise, expiresAt: now + READ_CACHE_TTL_MS })
+  promise.catch(() => { eventsCache.delete(bucket) })
+  return promise
+}
+
+let functionDocsCache: { promise: Promise<Array<{ id: string; data: Record<string, any> }>>; expiresAt: number } | null = null
+
+/** Load every Function Chart booking doc (raw — callers map to their own shape). */
+export async function loadFunctionDocs(store: Firestore): Promise<Array<{ id: string; data: Record<string, any> }>> {
+  const now = Date.now()
+  if (functionDocsCache && functionDocsCache.expiresAt > now) return functionDocsCache.promise
+  const promise = store
+    .collection('functions')
+    .get()
+    .then(snap => snap.docs.map(d => ({ id: d.id, data: d.data() })))
+  functionDocsCache = { promise, expiresAt: now + READ_CACHE_TTL_MS }
+  promise.catch(() => { functionDocsCache = null })
+  return promise
+}
+
+/** Drop the cached Function Chart bookings — call after writing a booking. */
+export function invalidateFunctionDocsCache(): void {
+  functionDocsCache = null
 }
 
 // ---- Roles & permissions (mirrors src/stores/permissions.ts + crmUtils.effectiveRole) ----

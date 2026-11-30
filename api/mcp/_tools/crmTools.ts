@@ -2,7 +2,7 @@ import { z } from 'zod'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { Firestore } from 'firebase-admin/firestore'
 import { FieldValue } from 'firebase-admin/firestore'
-import { loadDeals, loadEventsSince } from '../../cron/_shared.js'
+import { invalidateDealsCache, loadDeals, loadEventsSince } from '../../cron/_shared.js'
 import { outcome } from '../../pipeline/_shared.js'
 import { computeKpis, stageFunnel, ownerLeaderboard, attentionList } from '../../../src/lib/crmReport.js'
 import { buildPipelineIntelligence } from '../../../src/lib/crmIntelligence.js'
@@ -264,6 +264,7 @@ export function registerCrmTools(server: McpServer, ctx: Ctx) {
           createdAt: now
         })
         await batch.commit()
+        invalidateDealsCache()
         return { ok: true, from: prevStage, to: args.stage }
       })
   )
@@ -319,6 +320,7 @@ export function registerCrmTools(server: McpServer, ctx: Ctx) {
         }
 
         await store.collection('deals').doc(dealId).update({ ...update, updatedAt: new Date() })
+        invalidateDealsCache()
         return { ok: true, dealId, updated: Object.keys(patch) }
       })
   )
@@ -370,6 +372,7 @@ export function registerCrmTools(server: McpServer, ctx: Ctx) {
           at: now
         })
         await batch.commit()
+        invalidateDealsCache()
         return { ok: true, dealId: ref.id }
       })
   )
