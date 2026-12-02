@@ -4,7 +4,10 @@ import {
   signInWithEmailAndPassword,
   signOut,
   onAuthStateChanged,
-  sendPasswordResetEmail
+  sendPasswordResetEmail,
+  EmailAuthProvider,
+  reauthenticateWithCredential,
+  updatePassword
 } from 'firebase/auth'
 import type { User as FirebaseUser } from 'firebase/auth'
 import { doc, getDoc } from 'firebase/firestore'
@@ -135,6 +138,15 @@ export const useSessionStore = defineStore('session', () => {
     await sendPasswordResetEmail(auth, email.trim())
   }
 
+  /** Changes the signed-in user's password; requires their current password to reauthenticate. */
+  const changePassword = async (currentPassword: string, newPassword: string): Promise<void> => {
+    const fbUser = auth.currentUser
+    if (!fbUser?.email) throw new Error('Not signed in')
+    const credential = EmailAuthProvider.credential(fbUser.email, currentPassword)
+    await reauthenticateWithCredential(fbUser, credential)
+    await updatePassword(fbUser, newPassword)
+  }
+
   const clearSession = () => {
     sessionId.value = ''
     createdAt.value = 0
@@ -153,6 +165,7 @@ export const useSessionStore = defineStore('session', () => {
     clearSession,
     login,
     logout,
-    sendPasswordReset
+    sendPasswordReset,
+    changePassword
   }
 })

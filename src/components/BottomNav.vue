@@ -69,6 +69,22 @@
           >{{ item.name }}</span>
         </RouterLink>
 
+        <RouterLink
+          to="/profile"
+          class="flex items-center gap-3.5 px-6 py-3.5 border-t border-sm-hair dark:border-white/5"
+          @click="isOpen = false"
+        >
+          <UserCircleIcon
+            class="w-[19px] h-[19px] shrink-0"
+            :class="route.path === '/profile' ? 'text-sm-primary' : 'text-sm-ink dark:text-gray-200'"
+            stroke-width="1.5"
+          />
+          <span
+            class="text-base"
+            :class="route.path === '/profile' ? 'font-extrabold text-sm-primary' : 'font-semibold text-sm-ink dark:text-gray-200'"
+          >Profile</span>
+        </RouterLink>
+
         <button
           type="button"
           class="w-full flex items-center gap-3.5 px-6 py-3.5 border-t border-sm-hair dark:border-white/5 text-left"
@@ -109,7 +125,8 @@ import {
   Bars3Icon,
   XMarkIcon,
   BellIcon,
-  ArrowRightOnRectangleIcon
+  ArrowRightOnRectangleIcon,
+  UserCircleIcon
 } from '@heroicons/vue/24/outline'
 import NotificationPanel from '@/components/NotificationPanel.vue'
 import { useNotificationsStore } from '@/stores/notifications'

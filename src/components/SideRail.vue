@@ -135,10 +135,14 @@
         >{{ notifications.unreadCount > 9 ? '9+' : notifications.unreadCount }}</span>
       </button>
 
-      <div v-if="user && !collapsed" class="text-xsm leading-snug text-sm-muted">
+      <RouterLink
+        v-if="user && !collapsed"
+        to="/profile"
+        class="block text-xsm leading-snug text-sm-muted hover:text-sm-ink dark:hover:text-white transition-colors"
+      >
         <div class="font-bold text-sm-ink dark:text-gray-100">{{ user.name }}</div>
         <div class="text-sm-faint dark:text-gray-500">{{ user.position || roleLabel }}</div>
-      </div>
+      </RouterLink>
 
       <button
         type="button"

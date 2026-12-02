@@ -122,6 +122,11 @@ const router = createRouter({
       name: 'login',
       component: Login
     },
+    {
+      path: '/profile',
+      name: 'profile',
+      component: () => import('@/pages/Profile.vue')
+    },
     // Survey Routes (Guest)
     {
       path: '/survey/:eventId',
