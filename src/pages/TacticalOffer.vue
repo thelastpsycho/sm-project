@@ -31,7 +31,7 @@
         <!-- Market Selection -->
         <div class="mb-4">
           <label class="block text-xs font-semibold text-sm-muted mb-3 uppercase tracking-wider">Select Market</label>
-          <div class="grid grid-cols-3 gap-2">
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
             <button
               v-for="opt in marketOptions"
               :key="opt.value"
@@ -419,7 +419,13 @@ const sessionStore = useSessionStore()
 const marketOptions = [
   { value: 'WW', label: 'Worldwide' },
   { value: 'Europe', label: 'Europe' },
-  { value: 'Domestic', label: 'Domestic' }
+  { value: 'Domestic', label: 'Domestic' },
+  { value: 'Australia', label: 'Australia' },
+  { value: 'India', label: 'India' },
+  { value: 'China', label: 'China' },
+  { value: 'Korea', label: 'Korea' },
+  { value: 'Japan', label: 'Japan' },
+  { value: 'Middle East', label: 'Middle East' }
 ]
 
 const titleOptions = [
