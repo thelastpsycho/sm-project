@@ -54,8 +54,8 @@
             <input
               v-model="form.subject"
               type="text"
-              class="w-full px-4 py-3 rounded-xl border-2 border-sm-line dark:border-white/10 bg-sm-surface dark:bg-white/5 text-sm-ink dark:text-white placeholder:text-sm-faint focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all font-medium"
-              placeholder="Tactical Offer Q3 2026 - Chinese Market"
+              readonly
+              class="w-full px-4 py-3 rounded-xl border-2 border-sm-line dark:border-white/10 bg-sm-surface dark:bg-white/5 text-sm-ink dark:text-white cursor-not-allowed opacity-70 font-medium"
             />
             <div class="absolute right-3 top-1/2 -translate-y-1/2 text-sm-faint">
               <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -437,7 +437,7 @@ const titleOptions = [
 
 const form = ref<TacticalOfferForm>({
   market: 'WW',
-  subject: '',
+  subject: 'Tactical Offer Q1 2026',
   company: '',
   title: 'Mr.',
   fullName: '',
@@ -517,7 +517,7 @@ const closeModal = () => {
 const resetForm = () => {
   form.value = {
     market: 'WW',
-    subject: '',
+    subject: 'Tactical Offer Q1 2026',
     company: '',
     title: 'Mr.',
     fullName: '',
