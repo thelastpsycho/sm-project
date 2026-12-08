@@ -271,8 +271,8 @@
 
       <!-- Notifications Section -->
       <div class="bg-gradient-to-r from-green-50 to-emerald-50 dark:from-green-900/10 dark:to-emerald-900/10 rounded-3xl p-6 shadow-lg border border-green-200 dark:border-green-800 animate-fade-in-up" style="animation-delay: 500ms;">
-        <label class="cursor-pointer">
-          <input type="checkbox" v-model="form.notifyMe" value="yes" class="peer sr-only">
+        <label class="cursor-not-allowed">
+          <input type="checkbox" v-model="form.notifyMe" value="yes" disabled class="peer sr-only">
           <div class="flex items-center justify-between">
             <div class="flex items-center gap-3">
               <div class="w-12 h-12 rounded-xl bg-green-100 dark:bg-green-900/30 flex items-center justify-center peer-checked:scale-110 transition-transform">
@@ -282,7 +282,7 @@
               </div>
               <div>
                 <span class="block font-bold text-sm-ink dark:text-white">Email Notifications</span>
-                <span class="block text-xs text-sm-muted">Get updates about your offer status</span>
+                <span class="block text-xs text-sm-muted">Always on &mdash; sent to your login email</span>
               </div>
             </div>
             <div class="w-6 h-6 rounded-full border-2 border-gray-300 peer-checked:border-green-500 peer-checked:bg-green-500 transition-all flex items-center justify-center">
@@ -294,15 +294,15 @@
         </label>
       </div>
 
-      <!-- Notification Email (Conditional) -->
-      <div v-if="form.notifyMe.includes('yes')" class="bg-white dark:bg-sm-card-dark rounded-3xl p-6 shadow-lg border-2 border-green-400 dark:border-green-600 animate-fade-in-up">
+      <!-- Notification Email -->
+      <div class="bg-white dark:bg-sm-card-dark rounded-3xl p-6 shadow-lg border-2 border-green-400 dark:border-green-600 animate-fade-in-up">
         <label class="block text-xs font-semibold text-green-600 dark:text-green-400 mb-2 uppercase tracking-wider">Notification Email</label>
         <div class="relative">
           <input
             v-model="form.emailToNotify"
             type="email"
-            class="w-full px-4 py-3 rounded-xl border-2 border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-900/10 text-sm-ink dark:text-white placeholder:text-sm-faint focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all font-medium"
-            placeholder="notify@example.com"
+            readonly
+            class="w-full px-4 py-3 rounded-xl border-2 border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-900/10 text-sm-ink dark:text-white cursor-not-allowed opacity-70 font-medium"
           />
           <div class="absolute right-3 top-1/2 -translate-y-1/2 text-green-500">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -450,8 +450,8 @@ const form = ref<TacticalOfferForm>({
   bookingPeriodEnd: '',
   travelPeriodStart: '',
   travelPeriodEnd: '',
-  notifyMe: [],
-  emailToNotify: ''
+  notifyMe: ['yes'],
+  emailToNotify: sessionStore.currentUser?.email || ''
 })
 
 const isSubmitting = ref(false)
@@ -530,8 +530,8 @@ const resetForm = () => {
     bookingPeriodEnd: '',
     travelPeriodStart: '',
     travelPeriodEnd: '',
-    notifyMe: [],
-    emailToNotify: ''
+    notifyMe: ['yes'],
+    emailToNotify: sessionStore.currentUser?.email || ''
   }
 }
 </script>
