@@ -437,7 +437,7 @@ const titleOptions = [
 
 const form = ref<TacticalOfferForm>({
   market: 'WW',
-  subject: 'Tactical Offer Q1 2026',
+  subject: 'Tactical Offer Q1 2027',
   company: '',
   title: 'Mr.',
   fullName: '',
@@ -517,7 +517,7 @@ const closeModal = () => {
 const resetForm = () => {
   form.value = {
     market: 'WW',
-    subject: 'Tactical Offer Q1 2026',
+    subject: 'Tactical Offer Q1 2027',
     company: '',
     title: 'Mr.',
     fullName: '',
