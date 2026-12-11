@@ -24,7 +24,7 @@ export interface NavItem {
   name: string
   to: string
   icon: unknown
-  permission?: Permission // when set, only shown to roles granted this permission
+  permission?: Permission | Permission[] // when set, only shown to roles granted this (any, if a list)
   exact?: boolean // match the path exactly (Home)
   // Sub-items nested under this one in the desktop rail (SideRail), collapsed behind
   // an expand arrow so the Pipeline family doesn't crowd the rail with top-level rows.
@@ -39,9 +39,9 @@ export const NAV_ITEMS: NavItem[] = [
     name: 'Pipeline',
     to: '/crm',
     icon: Squares2X2Icon,
-    permission: 'pipeline:view',
+    permission: ['pipeline:view', 'pipeline:view-own'],
     children: [
-      { name: 'Calendar', to: '/crm/calendar', icon: CalendarDaysIcon, permission: 'pipeline:view' },
+      { name: 'Calendar', to: '/crm/calendar', icon: CalendarDaysIcon, permission: ['pipeline:view', 'pipeline:view-own'] },
       { name: 'Intelligence', to: '/crm/intelligence', icon: SparklesIcon, permission: 'pipeline:intelligence', exact: true },
       { name: 'Lost Insights', to: '/crm/intelligence/lost', icon: ExclamationCircleIcon, permission: 'pipeline:intelligence' },
       { name: 'Data Quality', to: '/crm/intelligence/quality', icon: CheckBadgeIcon, permission: 'pipeline:intelligence' },
@@ -68,7 +68,10 @@ export function flattenNavItems(items: NavItem[]): NavItem[] {
 /** Page search and navigation use the same names, destinations and permissions. */
 export function searchablePages(canAccess: (permission: Permission) => boolean) {
   return flattenNavItems(NAV_ITEMS)
-    .filter(item => !item.permission || canAccess(item.permission))
+    .filter(item => {
+      if (!item.permission) return true
+      return Array.isArray(item.permission) ? item.permission.some(canAccess) : canAccess(item.permission)
+    })
     .map(item => ({ id: `page-${item.to}`, name: item.name, type: 'Page', path: item.to }))
 }
 

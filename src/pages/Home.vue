@@ -215,8 +215,8 @@ const collateral = [
 
 // Quick actions = the daily-driver screens, filtered to what this role can open.
 const quickActions = computed(() => {
-  const wanted: Array<{ label: string; cta: string; to: string; perm: Permission }> = [
-    { label: 'Pipeline', cta: 'Open', to: '/crm', perm: 'pipeline:view' },
+  const wanted: Array<{ label: string; cta: string; to: string; perm: Permission | Permission[] }> = [
+    { label: 'Pipeline', cta: 'Open', to: '/crm', perm: ['pipeline:view', 'pipeline:view-own'] },
     { label: 'Function Chart', cta: 'Open', to: '/function-chart', perm: 'function:view' },
     { label: 'New RFP', cta: 'Create', to: '/rfp/new', perm: 'rfp:create' },
     { label: 'Chat', cta: 'Open', to: '/chat', perm: 'chat:access' }

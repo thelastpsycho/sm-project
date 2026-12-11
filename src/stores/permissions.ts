@@ -89,8 +89,10 @@ export const usePermissionsStore = defineStore('permissions', () => {
   /**
    * Whether the user's role is granted a permission key. Admin always is; locked keys
    * (Home) are always granted; admin-only keys (Team & Access) never for non-admins.
+   * An array of keys is an OR check (e.g. a view-all-or-view-own gate).
    */
-  function has(user: SessionUserLike, key: Permission): boolean {
+  function has(user: SessionUserLike, key: Permission | Permission[]): boolean {
+    if (Array.isArray(key)) return key.some(k => has(user, k))
     if (isLockedPermission(key)) return true
     const role = effectiveRole(user)
     if (role === 'admin') return true

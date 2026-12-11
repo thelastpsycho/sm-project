@@ -220,7 +220,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useHead } from '@vueuse/head'
 import SmSkeleton from '@/components/ui/SmSkeleton.vue'
-import { formatMoney } from '@/lib/crmUtils'
+import { canViewDeal, formatMoney } from '@/lib/crmUtils'
 import {
   addCalendarDays,
   buildPipelineCalendarEvents,
@@ -271,11 +271,15 @@ const typeGroups: Array<{ key: string; label: string; types: PipelineCalendarEve
 
 const weekdayLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
-const allEvents = computed(() => buildPipelineCalendarEvents(store.deals, store.events, today))
+// Scopes the listener's full deal set down to what this role may see — a no-op for
+// `pipeline:view`, owner-only (plus unassigned) for `pipeline:view-own`.
+const visibleDeals = computed(() => store.deals.filter(deal => canViewDeal(session.currentUser, deal)))
+
+const allEvents = computed(() => buildPipelineCalendarEvents(visibleDeals.value, store.events, today))
 const currentEmail = computed(() => session.currentUser?.email ?? '')
 
-const ownerOptions = computed(() => Array.from(new Set(store.deals.map(deal => deal.ownerName).filter(Boolean))).sort())
-const segmentOptions = computed(() => Array.from(new Set(store.deals.map(deal => deal.segment).filter(Boolean))).sort())
+const ownerOptions = computed(() => Array.from(new Set(visibleDeals.value.map(deal => deal.ownerName).filter(Boolean))).sort())
+const segmentOptions = computed(() => Array.from(new Set(visibleDeals.value.map(deal => deal.segment).filter(Boolean))).sort())
 
 function passesRecordFilters(event: PipelineCalendarEvent): boolean {
   if (mineOnly.value && event.ownerId !== currentEmail.value) return false

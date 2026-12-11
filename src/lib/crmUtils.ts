@@ -93,6 +93,22 @@ export function canEditDeal(user: SessionUserLike, deal: Pick<Deal, 'ownerId'>):
   return !!user?.email && deal.ownerId === user.email
 }
 
+/**
+ * View rights on a lead — same shape as `canEditDeal`:
+ *  - `pipeline:view` sees every lead;
+ *  - with only `pipeline:view-own`, the sales owner (matched by email) sees their own
+ *    lead, and unassigned leads (no owner) stay visible;
+ *  - without either, the lead is hidden.
+ * Client-side gate only — the deals listener itself is unfiltered.
+ */
+export function canViewDeal(user: SessionUserLike, deal: Pick<Deal, 'ownerId'>): boolean {
+  const role = effectiveRole(user)
+  if (roleHas(role, 'pipeline:view')) return true
+  if (!roleHas(role, 'pipeline:view-own')) return false
+  if (!deal.ownerId) return true
+  return !!user?.email && deal.ownerId === user.email
+}
+
 /** Room Nights = No. of Rooms × Nights */
 export function computeRoomNights(rooms?: number, nights?: number): number | undefined {
   if (rooms == null || nights == null) return undefined

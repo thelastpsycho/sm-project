@@ -56,13 +56,13 @@ const router = createRouter({
       path: '/crm',
       name: 'crm',
       component: () => import('@/pages/CRM.vue'),
-      meta: { requiresPermission: 'pipeline:view' }
+      meta: { requiresPermission: ['pipeline:view', 'pipeline:view-own'] }
     },
     {
       path: '/crm/calendar',
       name: 'crm-calendar',
       component: () => import('@/pages/PipelineCalendar.vue'),
-      meta: { requiresPermission: 'pipeline:view' }
+      meta: { requiresPermission: ['pipeline:view', 'pipeline:view-own'] }
     },
     {
       path: '/crm/intelligence',
@@ -186,7 +186,7 @@ router.beforeEach(async (to, from, next) => {
 
   // Route/permission gating (editable role->permission matrix). 'home' is always
   // allowed, so redirecting there can never loop.
-  const requiredPerm = to.meta.requiresPermission as Permission | undefined
+  const requiredPerm = to.meta.requiresPermission as Permission | Permission[] | undefined
   if (requiredPerm) {
     const permissions = usePermissionsStore()
     await permissions.load()

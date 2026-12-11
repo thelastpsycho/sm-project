@@ -19,7 +19,7 @@
           <span class="sm-eyebrow">Pipeline</span>
           <h1 class="sm-display text-display mt-2">
             {{ formatMoney(pipelineTotal) }}
-            <span class="text-sm-faint font-semibold">/ {{ filteredDeals.length }}<span v-if="filteredDeals.length !== store.deals.length"> of {{ store.deals.length }}</span></span>
+            <span class="text-sm-faint font-semibold">/ {{ filteredDeals.length }}<span v-if="filteredDeals.length !== visibleDeals.length"> of {{ visibleDeals.length }}</span></span>
           </h1>
         </template>
       </div>
@@ -350,7 +350,7 @@ import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import { useCrmStore } from '@/stores/crm'
 import { DEAL_STAGES } from '@/types/crm'
 import type { Deal, DealStage, NewDeal } from '@/types/crm'
-import { formatMoney, formatDate, canDeleteDeals, canEditDeal, canCreateDeal, dealOutcome, isDealIdle, wonRevenue } from '@/lib/crmUtils'
+import { formatMoney, formatDate, canDeleteDeals, canEditDeal, canCreateDeal, canViewDeal, dealOutcome, isDealIdle, wonRevenue } from '@/lib/crmUtils'
 import { exportDealsToExcel, exportDealsToPdf } from '@/lib/crmExport'
 import { DEFAULT_ALERT_CONFIG } from '@/lib/crmAlerts'
 import { findDuplicates } from '@/lib/crmDuplicates'
@@ -371,6 +371,10 @@ useHead({
 
 const store = useCrmStore()
 const session = useSessionStore()
+
+// Scopes the listener's full deal set down to what this role may see — a no-op for
+// `pipeline:view`, owner-only (plus unassigned) for `pipeline:view-own`.
+const visibleDeals = computed(() => store.deals.filter(d => canViewDeal(session.currentUser, d)))
 
 const view = ref<'queue' | 'board' | 'list'>('queue')
 const showFilters = ref(false)
@@ -526,7 +530,7 @@ function toNum(v: string): number | undefined {
 
 // Option lists (derived from data so custom "Other" values are included)
 const distinct = (key: keyof Deal) =>
-  Array.from(new Set(store.deals.map(d => (d[key] as string) || '').filter(Boolean))).sort()
+  Array.from(new Set(visibleDeals.value.map(d => (d[key] as string) || '').filter(Boolean))).sort()
 
 const outcomeFilterOptions = [
   { value: '', label: 'All outcomes' },
@@ -541,7 +545,7 @@ const stageFilterOptions = [
 ]
 const ownerFilterOptions = computed(() => {
   const names = new Set(userData.map(u => u.name))
-  store.deals.forEach(d => d.ownerName && names.add(d.ownerName))
+  visibleDeals.value.forEach(d => d.ownerName && names.add(d.ownerName))
   return [{ value: '', label: 'All owners' }, ...Array.from(names).sort().map(n => ({ value: n, label: n }))]
 })
 const segmentFilterOptions = computed(() => [
@@ -605,7 +609,7 @@ function byArrivalDate(a: Deal, b: Deal): number {
   return a.arrivalDate.localeCompare(b.arrivalDate)
 }
 
-const filteredDeals = computed(() => store.deals.filter(matches).sort(byArrivalDate))
+const filteredDeals = computed(() => visibleDeals.value.filter(matches).sort(byArrivalDate))
 
 // Human-readable summary of active filters, for the PDF export header.
 const activeFiltersSummary = computed(() => {

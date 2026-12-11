@@ -37,7 +37,8 @@ export const PERMISSION_CATALOG: PermissionGroup[] = [
     resource: 'pipeline',
     label: 'Pipeline',
     actions: [
-      { key: 'view', label: 'View' },
+      { key: 'view', label: 'View (all)' },
+      { key: 'view-own', label: 'View (own)' },
       { key: 'create', label: 'Create' },
       { key: 'edit', label: 'Edit (all)' },
       { key: 'edit-own', label: 'Edit (own)' },
