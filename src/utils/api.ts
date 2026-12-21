@@ -63,6 +63,7 @@ export const postContract = async (payload: {
   submittedByName: string
   submittedByEmail: string
   sessionId: string
+  requestId: string
 }) => {
   try {
     const transformedPayload = {
@@ -81,7 +82,8 @@ export const postContract = async (payload: {
       "Submitted By": payload.submittedByName,
       "Submitted By Email": payload.submittedByEmail,
       "submittedAt": new Date().toISOString(),
-      "formMode": "live"
+      "formMode": "live",
+      "Request Id": payload.requestId
     }
 
     // Log request payload
@@ -147,6 +149,7 @@ export const postTacticalOffer = async (payload: {
   notifyMe: string[]
   emailToNotify: string
   sessionId: string
+  requestId: string
   salesName?: string
   salesEmail?: string
   salesPosition?: string
@@ -175,7 +178,8 @@ export const postTacticalOffer = async (payload: {
       "Sales Name": payload.salesName || '',
       "Sales Email": payload.salesEmail || '',
       "Sales Position": payload.salesPosition || '',
-      "Sales Phone": payload.salesPhone || ''
+      "Sales Phone": payload.salesPhone || '',
+      "Request Id": payload.requestId
     }
 
     // Tactical offer webhook URL

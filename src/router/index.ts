@@ -35,6 +35,11 @@ const router = createRouter({
       component: () => import('@/pages/TacticalOffer.vue')
     },
     {
+      path: '/my-requests',
+      name: 'my-requests',
+      component: () => import('@/pages/MyRequests.vue')
+    },
+    {
       path: '/rfp',
       name: 'rfp-history',
       component: () => import('@/pages/RFPHistory.vue'),

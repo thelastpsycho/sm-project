@@ -1,3 +1,5 @@
+import type { RequestMeta } from './request'
+
 export type TacticalOfferForm = {
   market: string
   subject: string
@@ -37,3 +39,6 @@ export type TacticalOfferResponse = {
   submittedAt: string
   formMode: string
 }
+
+/** A submitted tactical offer as stored in Firestore ('tacticalOffers' collection). */
+export type TacticalOfferRecord = TacticalOfferForm & RequestMeta & { id: string }
