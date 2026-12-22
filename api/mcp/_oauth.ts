@@ -453,7 +453,7 @@ export async function handleOAuth(
     resource: 'GET', metadata: 'GET', authorize: 'GET', register: 'POST',
     token: 'POST', revoke: 'POST', consent: 'POST'
   }
-  if (!Object.hasOwn(methods, route)) return res.status(404).end()
+  if (!Object.prototype.hasOwnProperty.call(methods, route)) return res.status(404).end()
   const method = methods[route]!
   if (route !== 'authorize' && route !== 'consent') {
     res.setHeader('Access-Control-Allow-Origin', '*')

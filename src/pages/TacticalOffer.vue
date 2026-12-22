@@ -247,10 +247,13 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
+import { addDoc, collection, doc, updateDoc, serverTimestamp } from 'firebase/firestore'
 import { postTacticalOffer } from '@/utils/api'
 import { useSession } from '@/composables/useSession'
 import { useSessionStore } from '@/stores/session'
+import { useRequestPrefillStore } from '@/stores/requestPrefill'
+import { db, auth, COLLECTIONS } from '@/lib/firebase'
 import type { TacticalOfferForm } from '@/types/tacticalOffer'
 import { useHead } from '@vueuse/head'
 import DateRangePicker from '@/components/DateRangePicker.vue'
@@ -313,6 +316,16 @@ const isApprovalModalOpen = ref(false)
 const showDatePicker = ref(false)
 const activeDatePicker = ref<'booking' | 'travel'>('booking')
 
+// Resubmitting a past request (from My Requests) prefills the partner/period
+// fields but keeps subject/notify-email locked to the current session, same as
+// a fresh form.
+onMounted(() => {
+  const prefill = useRequestPrefillStore().consumeTacticalOffer()
+  if (!prefill) return
+  const { subject: _subject, notifyMe: _notifyMe, emailToNotify: _emailToNotify, ...rest } = prefill
+  Object.assign(form.value, rest)
+})
+
 // Simple validation
 const isFormValid = computed(() => {
   return form.value.company && form.value.fullName && form.value.email &&
@@ -359,15 +372,32 @@ const handleSubmit = async () => {
   isSubmitting.value = true
   errorMessage.value = ''
 
+  // Record the request in Firestore first so it shows up in "My Requests" even if
+  // the n8n call below fails midway — the doc's status is updated to 'failed' in
+  // that case rather than left to look identical to a request still in flight.
+  let requestId = ''
+
   try {
     const sessionId = ensureSession()
 
     // Get sales user details from session store
     const salesUser = sessionStore.currentUser
 
+    const requestDoc = await addDoc(collection(db, COLLECTIONS.TACTICAL_OFFERS), {
+      ...form.value,
+      status: 'pending',
+      submittedByUid: auth.currentUser?.uid || '',
+      submittedByEmail: salesUser?.email || '',
+      submittedByName: salesUser?.name || '',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    })
+    requestId = requestDoc.id
+
     await postTacticalOffer({
       ...form.value,
       sessionId,
+      requestId,
       salesName: salesUser?.name || '',
       salesEmail: salesUser?.email || '',
       salesPosition: salesUser?.position || '',
@@ -376,6 +406,13 @@ const handleSubmit = async () => {
     isApprovalModalOpen.value = true
   } catch (e: any) {
     errorMessage.value = e.message || 'Failed to submit'
+    if (requestId) {
+      await updateDoc(doc(db, COLLECTIONS.TACTICAL_OFFERS, requestId), {
+        status: 'failed',
+        errorMessage: errorMessage.value,
+        updatedAt: serverTimestamp()
+      }).catch(() => {})
+    }
   } finally {
     isSubmitting.value = false
   }

@@ -1,3 +1,5 @@
+import type { RequestMeta } from './request'
+
 export type ContractForm = {
   market: string
   company: string
@@ -29,3 +31,6 @@ export type ContractResponse = {
   submittedAt: string
   formMode: string
 }
+
+/** A submitted contract request as stored in Firestore ('contracts' collection). */
+export type ContractRecord = ContractForm & RequestMeta & { id: string }

@@ -259,10 +259,13 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
+import { addDoc, collection, doc, updateDoc, serverTimestamp } from 'firebase/firestore'
 import { postContract } from '@/utils/api'
 import { useSession } from '@/composables/useSession'
 import { useSessionStore } from '@/stores/session'
+import { useRequestPrefillStore } from '@/stores/requestPrefill'
+import { db, auth, COLLECTIONS } from '@/lib/firebase'
 import type { ContractForm } from '@/types/contract'
 import { useHead } from '@vueuse/head'
 
@@ -312,6 +315,15 @@ const isSubmitting = ref(false)
 const errorMessage = ref('')
 const isApprovalModalOpen = ref(false)
 
+// Resubmitting a past request (from My Requests) prefills the partner fields but
+// keeps notify-email locked to the current session, same as a fresh form.
+onMounted(() => {
+  const prefill = useRequestPrefillStore().consumeContract()
+  if (!prefill) return
+  const { notifyMe: _notifyMe, emailToNotify: _emailToNotify, ...rest } = prefill
+  Object.assign(form.value, rest)
+})
+
 // Simple validation
 const isFormValid = computed(() => {
   return form.value.company && form.value.fullName && form.value.email
@@ -342,18 +354,44 @@ const handleSubmit = async () => {
   isSubmitting.value = true
   errorMessage.value = ''
 
+  // Record the request in Firestore first so it shows up in "My Requests" even if
+  // the n8n call below fails midway — the doc's status is updated to 'failed' in
+  // that case rather than left to look identical to a request still in flight.
+  let requestId = ''
+
   try {
     const sessionId = ensureSession()
+
+    const requestDoc = await addDoc(collection(db, COLLECTIONS.CONTRACTS), {
+      ...form.value,
+      emailToNotify: notifyEmail.value,
+      status: 'pending',
+      submittedByUid: auth.currentUser?.uid || '',
+      submittedByEmail: notifyEmail.value,
+      submittedByName: sessionStore.currentUser?.name ?? '',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    })
+    requestId = requestDoc.id
+
     await postContract({
       ...form.value,
       emailToNotify: notifyEmail.value,
       submittedByName: sessionStore.currentUser?.name ?? '',
       submittedByEmail: notifyEmail.value,
-      sessionId
+      sessionId,
+      requestId
     })
     isApprovalModalOpen.value = true
   } catch (e: any) {
     errorMessage.value = e.message || 'Failed to submit'
+    if (requestId) {
+      await updateDoc(doc(db, COLLECTIONS.CONTRACTS, requestId), {
+        status: 'failed',
+        errorMessage: errorMessage.value,
+        updatedAt: serverTimestamp()
+      }).catch(() => {})
+    }
   } finally {
     isSubmitting.value = false
   }

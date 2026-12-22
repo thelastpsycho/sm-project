@@ -127,6 +127,32 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Tactical Offer / Contract request records — written by the submitting rep at
+    // submit time (status always starts 'pending'), then owner-only read so a rep's
+    // "My Requests" list only shows their own history (or an admin's, for support).
+    // Status/linkToPdf transitions (approved/rejected/ready) happen only via the
+    // Admin SDK (api/requests/update.ts, called back by the n8n approval flow) —
+    // the client can create but never update/delete, so a rep can't self-approve or
+    // forge a download link.
+    match /tacticalOffers/{id} {
+      allow create: if isRealUser() &&
+                       request.resource.data.submittedByEmail == request.auth.token.email &&
+                       request.resource.data.status == 'pending';
+      allow read: if isRealUser() &&
+                     (resource.data.submittedByEmail == request.auth.token.email ||
+                      request.auth.token.admin == true);
+      allow update, delete: if false;
+    }
+    match /contracts/{id} {
+      allow create: if isRealUser() &&
+                       request.resource.data.submittedByEmail == request.auth.token.email &&
+                       request.resource.data.status == 'pending';
+      allow read: if isRealUser() &&
+                     (resource.data.submittedByEmail == request.auth.token.email ||
+                      request.auth.token.admin == true);
+      allow update, delete: if false;
+    }
+
     // NOTE: there is intentionally no generic `match /{collection}/{document=**}`
     // catch-all here. Firestore composes rules additively — if any matching block
     // allows a request, it's allowed — so a broad catch-all does not act as a
