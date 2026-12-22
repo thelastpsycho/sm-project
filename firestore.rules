@@ -132,10 +132,14 @@ service cloud.firestore {
     // "My Requests" list only shows their own history, unless they hold the
     // `requests:view-all` permission (→ `viewAllRequests` custom claim — see
     // api/admin/users.ts) or are admin, either of which sees every rep's submissions.
-    // Status/linkToPdf transitions (approved/rejected/ready) happen only via the
-    // Admin SDK (api/requests/update.ts, called back by the n8n approval flow) —
-    // the client can create but never update/delete, so a rep can't self-approve or
-    // forge a download link.
+    // A rep may delete their own record (removes it from their own "My Requests"
+    // list only — it does not touch the n8n approval flow, Drive doc, or Sheet row
+    // already in flight; any later status-update callback just no-ops on a missing
+    // doc, which api/requests/update.ts already tolerates via onError on the n8n
+    // side); admins may delete any. Status/linkToPdf transitions (approved/
+    // rejected/ready) happen only via the Admin SDK (api/requests/update.ts, called
+    // back by the n8n approval flow) — the client can create/delete but never
+    // update, so a rep can't self-approve or forge a download link.
     match /tacticalOffers/{id} {
       allow create: if isRealUser() &&
                        request.resource.data.submittedByEmail == request.auth.token.email &&
@@ -144,7 +148,10 @@ service cloud.firestore {
                      (resource.data.submittedByEmail == request.auth.token.email ||
                       request.auth.token.admin == true ||
                       request.auth.token.viewAllRequests == true);
-      allow update, delete: if false;
+      allow delete: if isRealUser() &&
+                       (resource.data.submittedByEmail == request.auth.token.email ||
+                        request.auth.token.admin == true);
+      allow update: if false;
     }
     match /contracts/{id} {
       allow create: if isRealUser() &&
@@ -154,7 +161,10 @@ service cloud.firestore {
                      (resource.data.submittedByEmail == request.auth.token.email ||
                       request.auth.token.admin == true ||
                       request.auth.token.viewAllRequests == true);
-      allow update, delete: if false;
+      allow delete: if isRealUser() &&
+                       (resource.data.submittedByEmail == request.auth.token.email ||
+                        request.auth.token.admin == true);
+      allow update: if false;
     }
 
     // NOTE: there is intentionally no generic `match /{collection}/{document=**}`
