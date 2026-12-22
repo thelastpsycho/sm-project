@@ -129,7 +129,9 @@ service cloud.firestore {
 
     // Tactical Offer / Contract request records — written by the submitting rep at
     // submit time (status always starts 'pending'), then owner-only read so a rep's
-    // "My Requests" list only shows their own history (or an admin's, for support).
+    // "My Requests" list only shows their own history, unless they hold the
+    // `requests:view-all` permission (→ `viewAllRequests` custom claim — see
+    // api/admin/users.ts) or are admin, either of which sees every rep's submissions.
     // Status/linkToPdf transitions (approved/rejected/ready) happen only via the
     // Admin SDK (api/requests/update.ts, called back by the n8n approval flow) —
     // the client can create but never update/delete, so a rep can't self-approve or
@@ -140,7 +142,8 @@ service cloud.firestore {
                        request.resource.data.status == 'pending';
       allow read: if isRealUser() &&
                      (resource.data.submittedByEmail == request.auth.token.email ||
-                      request.auth.token.admin == true);
+                      request.auth.token.admin == true ||
+                      request.auth.token.viewAllRequests == true);
       allow update, delete: if false;
     }
     match /contracts/{id} {
@@ -149,7 +152,8 @@ service cloud.firestore {
                        request.resource.data.status == 'pending';
       allow read: if isRealUser() &&
                      (resource.data.submittedByEmail == request.auth.token.email ||
-                      request.auth.token.admin == true);
+                      request.auth.token.admin == true ||
+                      request.auth.token.viewAllRequests == true);
       allow update, delete: if false;
     }
 

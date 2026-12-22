@@ -8,6 +8,11 @@
 // Enforcement:
 //  - `pipeline:edit` / `pipeline:delete` are ALSO enforced server-side via Firebase
 //    custom claims (`editAll` / `canDelete`) — see api/admin/users.ts + firestore.rules.
+//  - `requests:view-all` is likewise enforced server-side via the `viewAllRequests`
+//    custom claim — see api/admin/users.ts + firestore.rules. Without it, a user's
+//    Firestore reads of tacticalOffers/contracts are restricted to their own
+//    submissions (those collections hold partner PII, so unlike Function/Survey
+//    below this isn't just a UI toggle).
 //  - Function / Survey actions are UI-gated only, because those Firestore collections
 //    are public (see firestore.rules). The buttons/pages hide based on the signed-in
 //    user's role, but the DB doesn't reject — acceptable for these internal tools.
@@ -68,6 +73,11 @@ export const PERMISSION_CATALOG: PermissionGroup[] = [
     ]
   },
   { resource: 'contract', label: 'Contract', actions: [{ key: 'access', label: 'Access' }] },
+  {
+    resource: 'requests',
+    label: 'My Requests',
+    actions: [{ key: 'view-all', label: "View all reps' submissions" }]
+  },
   {
     resource: 'rfp',
     label: 'RFP',
@@ -172,7 +182,7 @@ const SALES_BASE: Permission[] = [
 
 export const DEFAULT_ROLE_PERMISSIONS: RoleMatrix = {
   admin: [...ALL_PERMISSIONS],
-  manager: [...SALES_BASE, 'pipeline:edit', 'reports:team', 'analytics:view', 'mcp:access'],
+  manager: [...SALES_BASE, 'pipeline:edit', 'reports:team', 'analytics:view', 'mcp:access', 'requests:view-all'],
   sales: [...SALES_BASE],
   viewer: [...VIEW_ALL]
 }
