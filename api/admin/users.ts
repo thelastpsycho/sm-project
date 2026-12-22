@@ -33,9 +33,11 @@ async function permsForRole(
 
 /**
  * Custom claims a role gets. These are what firestore.rules reads:
- *  - admin            → full access + delete + user management
- *  - `pipeline:edit`  → `editAll` claim (may edit any lead)
- *  - `pipeline:delete`→ `canDelete` claim (may delete leads)
+ *  - admin                 → full access + delete + user management
+ *  - `pipeline:edit`       → `editAll` claim (may edit any lead)
+ *  - `pipeline:delete`     → `canDelete` claim (may delete leads)
+ *  - `requests:view-all`   → `viewAllRequests` claim (may read every rep's
+ *                            tacticalOffers/contracts, not just their own)
  * Passing the full object to setCustomUserClaims REPLACES all claims, so downgrading
  * a role cleanly removes the previous claim.
  */
@@ -44,6 +46,7 @@ function claimsFromPerms(role: string, perms: string[]): Record<string, boolean>
   const claims: Record<string, boolean> = {}
   if (perms.includes('pipeline:edit')) claims.editAll = true
   if (perms.includes('pipeline:delete')) claims.canDelete = true
+  if (perms.includes('requests:view-all')) claims.viewAllRequests = true
   return claims
 }
 

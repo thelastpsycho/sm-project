@@ -4,7 +4,7 @@
       <!-- Header -->
       <div class="flex items-end justify-between gap-4">
         <div>
-          <span class="sm-eyebrow">Tactical offers &amp; contracts</span>
+          <span class="sm-eyebrow">{{ canViewAll ? "All reps' tactical offers & contracts" : 'Tactical offers & contracts' }}</span>
           <h1 class="sm-display text-display mt-2">{{ requests.length }} request{{ requests.length === 1 ? '' : 's' }}</h1>
         </div>
         <div class="hidden sm:flex gap-2.5 shrink-0">
@@ -61,7 +61,10 @@
             <span class="flex-[1_1_90px] text-xs font-bold uppercase tracking-wide text-sm-muted">{{ r.kind === 'tactical' ? 'Tactical' : 'Contract' }}</span>
             <div class="flex-[2.2] min-w-0">
               <p class="text-smd font-bold text-sm-ink dark:text-white truncate">{{ r.company || 'Untitled' }}</p>
-              <p class="text-xs text-sm-muted mt-0.5 truncate">{{ r.marketLabel }} · {{ r.title }} {{ r.fullName || '—' }}</p>
+              <p class="text-xs text-sm-muted mt-0.5 truncate">
+                {{ r.marketLabel }} · {{ r.title }} {{ r.fullName || '—' }}
+                <span v-if="canViewAll"> · {{ r.submittedByName || r.submittedByEmail }}</span>
+              </p>
             </div>
             <span class="flex-[1.6] text-sm text-sm-ink-soft dark:text-gray-300">{{ formatDate(r.createdAt) }}</span>
             <span class="flex-[1.2]">
@@ -102,6 +105,8 @@ import { useRouter } from 'vue-router'
 import { collection, query, where, getDocs } from 'firebase/firestore'
 import { db, auth, COLLECTIONS } from '@/lib/firebase'
 import { useRequestPrefillStore } from '@/stores/requestPrefill'
+import { useSessionStore } from '@/stores/session'
+import { usePermissionsStore } from '@/stores/permissions'
 import type { TacticalOfferRecord } from '@/types/tacticalOffer'
 import type { ContractRecord } from '@/types/contract'
 import { PlusIcon, ArrowDownTrayIcon, ArrowPathIcon } from '@heroicons/vue/24/outline'
@@ -119,7 +124,11 @@ useHead({
 })
 
 const router = useRouter()
+const sessionStore = useSessionStore()
+const permissionsStore = usePermissionsStore()
 const formatDate = formatTimestampShort
+
+const canViewAll = ref(false)
 
 const TACTICAL_MARKETS: Record<string, string> = {
   WW: 'Worldwide',
@@ -153,6 +162,8 @@ type Row = {
   status: RequestStatus
   linkToPdf?: string
   rejectedReason?: string
+  submittedByName?: string
+  submittedByEmail?: string
   createdAt: { toDate?: () => Date } | string | number | null | undefined
   record: TacticalOfferRecord | ContractRecord
 }
@@ -180,10 +191,21 @@ const fetchRequests = async () => {
 
   try {
     loading.value = true
-    const [tacticalSnap, contractSnap] = await Promise.all([
-      getDocs(query(collection(db, COLLECTIONS.TACTICAL_OFFERS), where('submittedByEmail', '==', email))),
-      getDocs(query(collection(db, COLLECTIONS.CONTRACTS), where('submittedByEmail', '==', email)))
-    ])
+
+    await permissionsStore.load()
+    canViewAll.value = permissionsStore.has(sessionStore.currentUser, 'requests:view-all')
+
+    // With requests:view-all, drop the owner filter entirely rather than fetching
+    // everyone's docs and discarding most of them — firestore.rules grants the
+    // broader read via the viewAllRequests claim, so an unfiltered query is allowed.
+    const tacticalQuery = canViewAll.value
+      ? collection(db, COLLECTIONS.TACTICAL_OFFERS)
+      : query(collection(db, COLLECTIONS.TACTICAL_OFFERS), where('submittedByEmail', '==', email))
+    const contractQuery = canViewAll.value
+      ? collection(db, COLLECTIONS.CONTRACTS)
+      : query(collection(db, COLLECTIONS.CONTRACTS), where('submittedByEmail', '==', email))
+
+    const [tacticalSnap, contractSnap] = await Promise.all([getDocs(tacticalQuery), getDocs(contractQuery)])
 
     const tactical: Row[] = tacticalSnap.docs.map(d => {
       const data = d.data() as TacticalOfferRecord
@@ -197,6 +219,8 @@ const fetchRequests = async () => {
         status: (data.status || 'pending') as Row['status'],
         linkToPdf: data.linkToPdf,
         rejectedReason: data.rejectedReason,
+        submittedByName: data.submittedByName,
+        submittedByEmail: data.submittedByEmail,
         createdAt: data.createdAt as Row["createdAt"],
         record: { ...data, id: d.id }
       }
@@ -214,6 +238,8 @@ const fetchRequests = async () => {
         status: (data.status || 'pending') as Row['status'],
         linkToPdf: data.linkToPdf,
         rejectedReason: data.rejectedReason,
+        submittedByName: data.submittedByName,
+        submittedByEmail: data.submittedByEmail,
         createdAt: data.createdAt as Row["createdAt"],
         record: { ...data, id: d.id }
       }
