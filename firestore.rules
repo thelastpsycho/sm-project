@@ -167,6 +167,20 @@ service cloud.firestore {
       allow update: if false;
     }
 
+    // Partner/company directory — built from Tactical Offer / Contract submissions
+    // so reps get autocomplete + prefilled contact details for a company already on
+    // file, and the same company doesn't end up with several differently-spelled
+    // records. Doc id is a slug of the company name (src/lib/partners.ts slugify) —
+    // writing through that id is what makes the upsert naturally de-duplicate.
+    // Readable/writable by any signed-in staff (same sensitivity class as `rfps`):
+    // it holds partner contact PII but no financial/approval data, and the whole
+    // point is cross-rep lookup, so it can't be owner-scoped like tacticalOffers/
+    // contracts above.
+    match /partners/{slug} {
+      allow read, create, update: if isRealUser();
+      allow delete: if isRealUser() && request.auth.token.admin == true;
+    }
+
     // NOTE: there is intentionally no generic `match /{collection}/{document=**}`
     // catch-all here. Firestore composes rules additively — if any matching block
     // allows a request, it's allowed — so a broad catch-all does not act as a

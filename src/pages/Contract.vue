@@ -59,7 +59,7 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-5">
             <label class="flex flex-col gap-1.5 sm:col-span-2">
               <span class="text-[13px] font-bold text-sm-ink-soft dark:text-gray-300">Company</span>
-              <input v-model="form.company" type="text" placeholder="e.g. Go Vacation" class="to-field" />
+              <CompanyAutocomplete v-model="form.company" placeholder="e.g. Go Vacation" @select="onCompanySelect" />
             </label>
 
             <div class="flex flex-col gap-1.5">
@@ -266,8 +266,11 @@ import { useSession } from '@/composables/useSession'
 import { useSessionStore } from '@/stores/session'
 import { useRequestPrefillStore } from '@/stores/requestPrefill'
 import { db, auth, COLLECTIONS } from '@/lib/firebase'
+import { upsertPartner } from '@/lib/partners'
 import type { ContractForm } from '@/types/contract'
+import type { PartnerRecord } from '@/types/partner'
 import { useHead } from '@vueuse/head'
+import CompanyAutocomplete from '@/components/CompanyAutocomplete.vue'
 
 useHead({
   title: 'Submit Contract',
@@ -323,6 +326,18 @@ onMounted(() => {
   const { notifyMe: _notifyMe, emailToNotify: _emailToNotify, ...rest } = prefill
   Object.assign(form.value, rest)
 })
+
+// Picking a known company from the autocomplete prefills its last-known contact
+// details — market is left alone since that varies per contract, not per company.
+const onCompanySelect = (p: PartnerRecord) => {
+  form.value.title = p.title || form.value.title
+  form.value.fullName = p.fullName
+  form.value.designation = p.designation
+  form.value.email = p.email
+  form.value.phone = p.phone
+  form.value.addressLine1 = p.addressLine1
+  form.value.addressLine2 = p.addressLine2
+}
 
 // Simple validation
 const isFormValid = computed(() => {
@@ -383,6 +398,18 @@ const handleSubmit = async () => {
       requestId
     })
     isApprovalModalOpen.value = true
+    // Fire-and-forget: keep the company directory fresh without blocking the UI
+    // on it or failing the submission if it errors.
+    upsertPartner({
+      company: form.value.company,
+      title: form.value.title,
+      fullName: form.value.fullName,
+      designation: form.value.designation,
+      email: form.value.email,
+      phone: form.value.phone,
+      addressLine1: form.value.addressLine1,
+      addressLine2: form.value.addressLine2
+    }).catch(() => {})
   } catch (e: any) {
     errorMessage.value = e.message || 'Failed to submit'
     if (requestId) {

@@ -63,5 +63,6 @@ export const COLLECTIONS = {
   USERS: 'users',
   FUNCTIONS: 'functions',
   TACTICAL_OFFERS: 'tacticalOffers',
-  CONTRACTS: 'contracts'
+  CONTRACTS: 'contracts',
+  PARTNERS: 'partners'
 } as const
