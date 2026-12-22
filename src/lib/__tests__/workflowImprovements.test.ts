@@ -48,7 +48,7 @@ describe('permission-aware page search', () => {
     const pages = searchablePages(() => true)
     expect(pages.some(p => p.path === '/crm')).toBe(true)
     expect(pages.some(p => p.path === '/function-chart')).toBe(true)
-    expect(pages.some(p => p.path === '/tactical-offer')).toBe(true)
+    expect(pages.some(p => p.path === '/my-requests')).toBe(true)
   })
   it('does not show inaccessible nested pages', () => {
     const pages = searchablePages(p => p === 'pipeline:view')
