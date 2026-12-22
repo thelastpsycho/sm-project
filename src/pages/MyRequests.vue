@@ -5,7 +5,7 @@
       <div class="flex items-end justify-between gap-4">
         <div>
           <span class="sm-eyebrow">{{ canViewAll ? "All reps' tactical offers & contracts" : 'Tactical offers & contracts' }}</span>
-          <h1 class="sm-display text-display mt-2">{{ requests.length }} request{{ requests.length === 1 ? '' : 's' }}</h1>
+          <h1 class="sm-display text-display mt-2">{{ filteredRequests.length }} request{{ filteredRequests.length === 1 ? '' : 's' }}</h1>
         </div>
         <div class="hidden sm:flex gap-2.5 shrink-0">
           <router-link
@@ -21,6 +21,20 @@
             <PlusIcon class="w-4 h-4" /> Contract
           </router-link>
         </div>
+      </div>
+
+      <!-- Search -->
+      <div
+        v-if="requests.length > 0"
+        class="relative mt-5 flex items-center gap-2 border-b border-sm-line dark:border-white/15 pb-2 focus-within:border-sm-ink dark:focus-within:border-white transition-colors"
+      >
+        <MagnifyingGlassIcon class="w-4 h-4 text-sm-muted shrink-0" />
+        <input
+          v-model="search"
+          type="search"
+          placeholder="Search company, name, email, market…"
+          class="w-full bg-transparent border-0 p-0 text-sm text-sm-ink dark:text-white placeholder:text-sm-faint focus:outline-none focus:ring-0"
+        />
       </div>
 
       <!-- Content -->
@@ -43,6 +57,13 @@
           </div>
         </div>
 
+        <div v-else-if="filteredRequests.length === 0" class="flex flex-col items-center justify-center py-16 text-center">
+          <p class="text-sm-muted mb-4">No requests match "{{ search }}".</p>
+          <button type="button" class="rounded-xl border border-sm-line dark:border-white/15 px-5 py-2.5 text-sm font-bold text-sm-ink dark:text-white" @click="search = ''">
+            Clear search
+          </button>
+        </div>
+
         <template v-else>
           <!-- Desktop table header -->
           <div class="hidden sm:flex px-1 py-3 border-b border-sm-line dark:border-white/10 sm-eyebrow">
@@ -54,7 +75,7 @@
           </div>
 
           <div
-            v-for="r in requests"
+            v-for="r in filteredRequests"
             :key="r.kind + r.id"
             class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 px-1 py-4 border-b border-sm-hair dark:border-white/5"
           >
@@ -74,30 +95,36 @@
               </span>
               <span v-if="r.status === 'rejected' && r.rejectedReason" class="block text-2xs text-sm-muted mt-0.5">{{ r.rejectedReason }}</span>
             </span>
-            <div class="flex-[1.4] flex items-center gap-2 sm:justify-end">
+            <div class="flex-[1.4] flex items-center gap-1 sm:justify-end">
               <a
                 v-if="r.status === 'ready' && r.linkToPdf"
                 :href="r.linkToPdf"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="inline-flex items-center gap-1.5 text-xs font-bold text-sm-primary hover:underline"
+                :aria-label="`Download ${r.company || 'request'}`"
+                title="Download"
+                class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-sm-primary hover:bg-sm-surface dark:hover:bg-white/10 transition-colors"
               >
-                <ArrowDownTrayIcon class="w-3.5 h-3.5" /> Download
+                <ArrowDownTrayIcon class="w-4 h-4" />
               </a>
               <button
                 type="button"
-                class="inline-flex items-center gap-1.5 text-xs font-bold text-sm-muted hover:text-sm-ink dark:hover:text-white"
+                :aria-label="`Resubmit ${r.company || 'request'}`"
+                title="Resubmit"
+                class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-sm-muted hover:text-sm-ink dark:hover:text-white hover:bg-sm-surface dark:hover:bg-white/10 transition-colors"
                 @click="resubmit(r)"
               >
-                <ArrowPathIcon class="w-3.5 h-3.5" /> Resubmit
+                <ArrowPathIcon class="w-4 h-4" />
               </button>
               <button
                 v-if="canDelete(r)"
                 type="button"
-                class="inline-flex items-center gap-1.5 text-xs font-bold text-sm-muted hover:text-sm-bad"
+                :aria-label="`Delete ${r.company || 'request'}`"
+                title="Delete"
+                class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-sm-muted hover:text-sm-bad hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
                 @click="askDelete(r)"
               >
-                <TrashIcon class="w-3.5 h-3.5" /> Delete
+                <TrashIcon class="w-4 h-4" />
               </button>
             </div>
           </div>
@@ -119,7 +146,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { collection, query, where, getDocs, doc, deleteDoc } from 'firebase/firestore'
 import { db, auth, COLLECTIONS } from '@/lib/firebase'
@@ -129,7 +156,7 @@ import { usePermissionsStore } from '@/stores/permissions'
 import { isAdmin } from '@/lib/crmUtils'
 import type { TacticalOfferRecord } from '@/types/tacticalOffer'
 import type { ContractRecord } from '@/types/contract'
-import { PlusIcon, ArrowDownTrayIcon, ArrowPathIcon, TrashIcon } from '@heroicons/vue/24/outline'
+import { PlusIcon, ArrowDownTrayIcon, ArrowPathIcon, TrashIcon, MagnifyingGlassIcon } from '@heroicons/vue/24/outline'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import { useHead } from '@vueuse/head'
 import { formatTimestampShort } from '@/lib/dateFormat'
@@ -195,6 +222,16 @@ const statusStyle = (status: RequestStatus) => STATUS_STYLE[status] ?? STATUS_ST
 const requests = ref<Row[]>([])
 const loading = ref(true)
 const error = ref('')
+const search = ref('')
+
+const filteredRequests = computed(() => {
+  const q = search.value.trim().toLowerCase()
+  if (!q) return requests.value
+  return requests.value.filter(r =>
+    [r.company, r.fullName, r.marketLabel, r.title, r.submittedByName, r.submittedByEmail, r.kind]
+      .some(field => (field || '').toLowerCase().includes(q))
+  )
+})
 
 const toMillis = (value: unknown): number => {
   if (value && typeof value === 'object' && typeof (value as any).toMillis === 'function') {
