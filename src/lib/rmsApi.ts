@@ -1,8 +1,11 @@
-// Client for the same-origin /api/rms/* proxy (see api/rms/_shared.ts) that relays to
-// the Revenue Console's RMS backend. The browser can't call RMS directly — its CORS is
-// locked to the Revenue Console's own origins and the session cookie is SameSite=Strict
-// — so this always goes through our own serverless functions, authenticated with the
-// signed-in user's Firebase ID token (same pattern as adminApi.ts).
+// Client for the same-origin /api/rms proxy (see api/rms/index.ts + _shared.ts) that
+// relays to the Revenue Console's RMS backend. The browser can't call RMS directly —
+// its CORS is locked to the Revenue Console's own origins and the session cookie is
+// SameSite=Strict — so this always goes through our own serverless function,
+// authenticated with the signed-in user's Firebase ID token (same pattern as
+// adminApi.ts). The three RMS views (room-types/pace/reports) are dispatched from a
+// single function via an `endpoint` query param, not separate files/routes — see
+// api/rms/index.ts for why.
 
 import { auth } from '@/lib/firebase'
 import type {
@@ -37,7 +40,7 @@ async function rmsFetch<T>(path: string, params: Record<string, string | number 
 }
 
 export async function fetchRoomTypes(): Promise<RmsRoomTypesResponse> {
-  return rmsFetch<RmsRoomTypesResponse>('/api/rms/room-types', {})
+  return rmsFetch<RmsRoomTypesResponse>('/api/rms', { endpoint: 'room-types' })
 }
 
 /** Normalizes the /pace envelope (bare array or `{ rows }`) to a plain row array. */
@@ -46,10 +49,10 @@ export function paceRows(data: RmsPaceResponse): RmsPaceRow[] {
 }
 
 export async function fetchPace(params: RmsFilterParams): Promise<RmsPaceRow[]> {
-  const data = await rmsFetch<RmsPaceResponse>('/api/rms/pace', { ...params })
+  const data = await rmsFetch<RmsPaceResponse>('/api/rms', { endpoint: 'pace', ...params })
   return paceRows(data)
 }
 
 export async function fetchReports(params: RmsReportsParams): Promise<RmsReportsResponse> {
-  return rmsFetch<RmsReportsResponse>('/api/rms/reports', { ...params })
+  return rmsFetch<RmsReportsResponse>('/api/rms', { endpoint: 'reports', ...params })
 }
