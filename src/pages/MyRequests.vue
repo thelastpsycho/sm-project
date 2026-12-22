@@ -91,25 +91,46 @@
               >
                 <ArrowPathIcon class="w-3.5 h-3.5" /> Resubmit
               </button>
+              <button
+                v-if="canDelete(r)"
+                type="button"
+                class="inline-flex items-center gap-1.5 text-xs font-bold text-sm-muted hover:text-sm-bad"
+                @click="askDelete(r)"
+              >
+                <TrashIcon class="w-3.5 h-3.5" /> Delete
+              </button>
             </div>
           </div>
         </template>
       </div>
     </div>
+
+    <ConfirmDialog
+      :open="confirmDialog.open"
+      :title="confirmDialog.title"
+      :message="confirmDialog.message"
+      :confirm-text="confirmDialog.confirmText"
+      :danger="confirmDialog.danger"
+      :loading="confirmDialog.loading"
+      @confirm="acceptConfirm"
+      @cancel="cancelConfirm"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, reactive, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { collection, query, where, getDocs } from 'firebase/firestore'
+import { collection, query, where, getDocs, doc, deleteDoc } from 'firebase/firestore'
 import { db, auth, COLLECTIONS } from '@/lib/firebase'
 import { useRequestPrefillStore } from '@/stores/requestPrefill'
 import { useSessionStore } from '@/stores/session'
 import { usePermissionsStore } from '@/stores/permissions'
+import { isAdmin } from '@/lib/crmUtils'
 import type { TacticalOfferRecord } from '@/types/tacticalOffer'
 import type { ContractRecord } from '@/types/contract'
-import { PlusIcon, ArrowDownTrayIcon, ArrowPathIcon } from '@heroicons/vue/24/outline'
+import { PlusIcon, ArrowDownTrayIcon, ArrowPathIcon, TrashIcon } from '@heroicons/vue/24/outline'
+import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import { useHead } from '@vueuse/head'
 import { formatTimestampShort } from '@/lib/dateFormat'
 
@@ -270,6 +291,53 @@ const resubmit = (r: Row) => {
     prefillStore.setContract(formFields)
     router.push('/contract')
   }
+}
+
+// Own record, or admin (mirrors the firestore.rules delete condition) — a rep with
+// requests:view-all can see everyone's requests but not delete them.
+const canDelete = (r: Row) => isAdmin(sessionStore.currentUser) || r.submittedByEmail === auth.currentUser?.email
+
+const collectionFor = (kind: Row['kind']) => (kind === 'tactical' ? COLLECTIONS.TACTICAL_OFFERS : COLLECTIONS.CONTRACTS)
+
+// ---- Confirmation dialog (same pattern as CRM.vue's delete-lead confirm) ----
+const confirmDialog = reactive({
+  open: false,
+  title: '',
+  message: '',
+  confirmText: 'Confirm',
+  danger: false,
+  loading: false,
+  action: null as null | (() => Promise<void>)
+})
+
+function cancelConfirm() {
+  if (confirmDialog.loading) return
+  confirmDialog.open = false
+  confirmDialog.action = null
+}
+
+async function acceptConfirm() {
+  if (!confirmDialog.action) return
+  confirmDialog.loading = true
+  try {
+    await confirmDialog.action()
+    confirmDialog.open = false
+    confirmDialog.action = null
+  } finally {
+    confirmDialog.loading = false
+  }
+}
+
+const askDelete = (r: Row) => {
+  confirmDialog.title = `Delete this ${r.kind === 'tactical' ? 'tactical offer' : 'contract'}?`
+  confirmDialog.message = `"${r.company || 'Untitled'}" will be removed from My Requests. This only removes your tracking record — it doesn't cancel an in-flight approval or undo a document already generated.`
+  confirmDialog.confirmText = 'Delete'
+  confirmDialog.danger = true
+  confirmDialog.action = async () => {
+    await deleteDoc(doc(db, collectionFor(r.kind), r.id))
+    requests.value = requests.value.filter(x => !(x.kind === r.kind && x.id === r.id))
+  }
+  confirmDialog.open = true
 }
 
 onMounted(() => {
