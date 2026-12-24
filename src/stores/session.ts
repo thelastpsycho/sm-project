@@ -7,12 +7,18 @@ import {
   sendPasswordResetEmail,
   EmailAuthProvider,
   reauthenticateWithCredential,
-  updatePassword
+  updatePassword,
+  getIdTokenResult
 } from 'firebase/auth'
 import type { User as FirebaseUser } from 'firebase/auth'
 import { doc, getDoc } from 'firebase/firestore'
 import { auth, db, COLLECTIONS } from '@/lib/firebase'
 import type { User, UserRole, UserStatus } from '@/types/user'
+
+// Firebase refresh tokens don't expire on their own, so without this the app would stay
+// signed in forever. `authTime` is the ID token's original sign-in time (unaffected by
+// silent token refreshes), so it's what we check against to force a re-login once a day.
+const SESSION_MAX_AGE_MS = 24 * 60 * 60 * 1000
 
 export const useSessionStore = defineStore('session', () => {
   // ---- Device/chat session id (unrelated to auth; used by chat rooms) ----
@@ -62,8 +68,38 @@ export const useSessionStore = defineStore('session', () => {
     return sessionId.value
   }
 
+  let expiryTimer: ReturnType<typeof setTimeout> | null = null
+
+  const clearExpiryTimer = () => {
+    if (expiryTimer) {
+      clearTimeout(expiryTimer)
+      expiryTimer = null
+    }
+  }
+
+  // Covers the case where the tab is left open across the 24h mark (a page
+  // reload would catch it via hydrateProfile, but an idle tab wouldn't).
+  const scheduleExpiry = (authTimeMs: number) => {
+    clearExpiryTimer()
+    const remaining = authTimeMs + SESSION_MAX_AGE_MS - Date.now()
+    if (remaining <= 0) return
+    expiryTimer = setTimeout(() => {
+      authError.value = 'Your session has expired. Please log in again.'
+      logout()
+    }, remaining)
+  }
+
   /** Load the user's profile (role/status/metadata) from the `users` collection. */
   async function hydrateProfile(fbUser: FirebaseUser): Promise<boolean> {
+    const { authTime } = await getIdTokenResult(fbUser)
+    const authTimeMs = new Date(authTime).getTime()
+    if (Date.now() - authTimeMs > SESSION_MAX_AGE_MS) {
+      authError.value = 'Your session has expired. Please log in again.'
+      await signOut(auth)
+      return false
+    }
+    scheduleExpiry(authTimeMs)
+
     const snap = await getDoc(doc(db, COLLECTIONS.USERS, fbUser.uid))
     if (!snap.exists()) {
       authError.value = 'Your account is not set up yet. Please contact an administrator.'
@@ -129,6 +165,7 @@ export const useSessionStore = defineStore('session', () => {
   }
 
   const logout = async () => {
+    clearExpiryTimer()
     await signOut(auth)
     currentUser.value = null
     isAuthenticated.value = false

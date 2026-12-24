@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, computed, watch } from 'vue'
-import { RouterView, useRoute } from 'vue-router'
+import { RouterView, useRoute, useRouter } from 'vue-router'
 import BottomNav from '@/components/BottomNav.vue'
 import SideRail from '@/components/SideRail.vue'
 import { useThemeStore } from '@/stores/theme'
@@ -16,6 +16,7 @@ const crm = useCrmStore()
 const permissions = usePermissionsStore()
 const ui = useUiStore()
 const route = useRoute()
+const router = useRouter()
 
 onMounted(() => {
   themeStore.applyTheme()
@@ -50,6 +51,19 @@ watch(
     }
   },
   { immediate: true }
+)
+
+// The 24h session-expiry timer (src/stores/session.ts) and admin-forced sign-out both
+// flip isAuthenticated to false without any navigation of their own (unlike the "Sign
+// out" buttons, which push to /login themselves). Catch that case here so a tab left
+// open past expiry actually lands back on the login screen.
+watch(
+  () => session.isAuthenticated,
+  (isAuth, wasAuth) => {
+    if (wasAuth && !isAuth && route.name !== 'login') {
+      router.push({ name: 'login' })
+    }
+  }
 )
 
 const showNav = computed(() => !['login', 'survey'].includes(route.name as string))
